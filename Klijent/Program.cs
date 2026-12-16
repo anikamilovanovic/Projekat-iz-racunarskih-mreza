@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -10,6 +12,46 @@ namespace Klijent
     {
         static void Main(string[] args)
         {
+            Console.Write("Ime/nadimak: ");
+            string ime = Console.ReadLine();
+            Console.Write("Igre (an,po,as): ");
+            string igre = Console.ReadLine();
+
+            //UDP prijava
+            Socket udp = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            IPEndPoint server = new IPEndPoint(IPAddress.Loopback, 50001);
+
+            string prijava = "PRIJAVA: " + ime + ", " + igre;
+            udp.SendTo(Encoding.UTF8.GetBytes(prijava), server);
+
+            byte[] bafer = new byte[1024];
+            EndPoint izvor = new IPEndPoint(IPAddress.Any, 0);
+            int n = udp.ReceiveFrom(bafer, ref izvor);
+            string odgovor = Encoding.UTF8.GetString(bafer, 0, n);
+            udp.Close();
+
+            if (odgovor.StartsWith("GRESKA"))
+            {
+                Console.WriteLine(odgovor);
+                Console.ReadKey();
+                return;
+            }
+
+            //TCP konekcija na dobijenu adresu ("ip:port")
+            string[] delovi = odgovor.Split(':');
+            Socket tcp = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            tcp.Connect(new IPEndPoint(IPAddress.Parse(delovi[0]), int.Parse(delovi[1])));
+
+            n = tcp.Receive(bafer);
+            Console.WriteLine(Encoding.UTF8.GetString(bafer, 0, n));
+
+            //START
+            Console.Write("Ukucajte START: ");
+            string start = Console.ReadLine();
+            tcp.Send(Encoding.UTF8.GetBytes(start));
+
+            Console.ReadKey();
+            tcp.Close();
         }
     }
 }

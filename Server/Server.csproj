@@ -47,6 +47,7 @@
     <Compile Include="Asocijacije.cs" />
     <Compile Include="Igrac.cs" />
     <Compile Include="PitanjaOdgovori.cs" />
+    <Compile Include="Prijava.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
