@@ -9,7 +9,6 @@ namespace Server
     internal class PitanjaOdgovori
     {
         public const int PoeniZaTacanOdgovor = 4;
-
         private string tekucePitanje;
         private bool tacanOdgovor;
         private Dictionary<string, bool> SvaPitanja;
@@ -36,7 +35,7 @@ namespace Server
         public void UcitajPitanja() {
             SvaPitanja = new Dictionary<string, bool>
             {
-                { "Čovjek ima tri bubrega.", false },
+                { "Čovek ima tri bubrega.", false },
                 { "Svetlost putuje brže od zvuka.", true },
                 { "Voda na normalnom pritisku ključa na 100 stepeni Celzijusa.", true },
                 { "Pingvini žive na Severnom polu.", false },
