@@ -1,4 +1,4 @@
 <Solution>
-  <Project Path="../Klijent/Klijent.csproj" />
-  <Project Path="Server.csproj" />
+  <Project Path="../Klijent/Klijent.csproj" Id="a417fc03-c82c-4ea5-a307-930e8279661c" />
+  <Project Path="Server.csproj" Id="38f4dc53-135c-40df-bb76-659a7b8f3aab" />
 </Solution>
