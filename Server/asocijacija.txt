@@ -1,0 +1,5 @@
+A|Kablovska|Wi-Fi|Optika|Ruter|Mreža
+B|Prenos|Prijem|Paket|Uticnica|Komunikacija
+C|Klijent|Server|Zahtev|Odgovor|Aplikacija
+D|Karton|Grafikon|Povezivanje|Cvori|Dijagram
+KONACNO|Računarska mreža
