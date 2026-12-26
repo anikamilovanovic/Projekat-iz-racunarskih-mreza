@@ -9,257 +9,383 @@ namespace Server
 {
     internal class Asocijacije
     {
-        private string[][] Polja;
-        bool[][] Otvoreno;
-        private string KonacnoResenje;
+        //Polja koja zahteva postavka zadatka
+        private string[][] polja;
+        private bool[][] otvoreno;
+        private string konacnoResenje;
 
+        // Pomocna polja za pracenje stanja igre
         private string[] naziviKolona = { "A", "B", "C", "D" };
-        private string[] resenjaKolona;
         private bool[] koloneResene;
         private int pogresniPokusajiZaredom;
-        private bool igraZavrsena;
         private int ukupniPoeni;
+        private bool igraZavrsena;
 
-
-        public const int MaxPogresnihPokušaja = 5;
+        //Konstante za bodovanje i zavrsetak igre
+        public const int MaxPogresnihPokusaja = 5;
         public const int PoeniZaKonacnoResenje = 10;
         public const int BonusZaKolonu = 2;
 
 
-        public bool IgraZavrsena => igraZavrsena;
-        public int UkupniPoeni => ukupniPoeni;
-        public int PogresniPokusajiZaredom => pogresniPokusajiZaredom;
+        // Properties za pristup podacima o igri
+        public bool IgraZavrsena
+        {
+            get { return igraZavrsena; }
+        }
 
+        public int UkupniPoeni
+        {
+            get { return ukupniPoeni; }
+        }
 
+        public int PogresniPokusajiZaredom
+        {
+            get { return pogresniPokusajiZaredom; }
+        }
 
+        // Konstruktor
         public Asocijacije()
         {
-            InicijalizujStrukture();
             UcitajAsocijaciju("asocijacija.txt");
         }
 
-        private void InicijalizujStrukture()
+        // Ucitavanje asocijacije iz tekstualne datoteke
+        public void UcitajAsocijaciju(string nazivFajla)
         {
-            Polja = new string[4][];
-            Otvoreno = new bool[4][];
-            resenjaKolona = new string[4];
+            polja = new string[4][];
+            otvoreno = new bool[4][];
             koloneResene = new bool[4];
 
+            // Svaka kolona ima 4 polja i jedno resenje
             for (int i = 0; i < 4; i++)
             {
-                Polja[i] = new string[4];
-                Otvoreno[i] = new bool[4];
-                resenjaKolona[i] = string.Empty;
-                koloneResene[i] = false;
+                polja[i] = new string[5];
+                otvoreno[i] = new bool[4];
             }
 
-            KonacnoResenje = string.Empty;
+            ukupniPoeni = 0;
             pogresniPokusajiZaredom = 0;
             igraZavrsena = false;
-            ukupniPoeni = 0;
-        }
+            konacnoResenje = "";
 
-        public void UcitajAsocijaciju(string pitanja)
-        {
-            InicijalizujStrukture();
-
-            string putanja = pitanja;
-            if (!File.Exists(putanja))
-            {
-                string uIzlaznomFolderu = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, pitanja);
-                if (File.Exists(uIzlaznomFolderu))
-                {
-                    putanja = uIzlaznomFolderu;
-                }
-            }
+            // Putanja do datoteke u folderu programa
+            string putanja = Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, nazivFajla);
 
             if (!File.Exists(putanja))
             {
-                throw new FileNotFoundException($"Nije pronađen fajl za asocijaciju: {pitanja}");
+                throw new FileNotFoundException(
+                    "Datoteka nije pronadjena: " + nazivFajla);
             }
 
             string[] linije = File.ReadAllLines(putanja, Encoding.UTF8);
 
-            foreach (string sirovaLinija in linije)
+            // Obrada svake linije iz datoteke
+            foreach (string linija in linije)
             {
-                string linija = sirovaLinija.Trim();
                 if (string.IsNullOrWhiteSpace(linija))
                 {
                     continue;
                 }
 
                 string[] delovi = linija.Split('|');
-                string oznaka = delovi[0].Trim().ToUpperInvariant();
+                string oznaka = delovi[0].Trim().ToUpper();
 
-                int indeksKolone = Array.IndexOf(naziviKolona, oznaka);
-                if (indeksKolone >= 0 && delovi.Length >= 6)
+                // Ucitavanje konacnog resenja
+                if (oznaka == "KONACNO")
                 {
-                    for (int j = 0; j < 4; j++)
+                    if (delovi.Length != 2)
                     {
-                        Polja[indeksKolone][j] = delovi[j + 1].Trim();
-                        Otvoreno[indeksKolone][j] = false;
+                        throw new FormatException(
+                            "Neispravan format konacnog resenja.");
                     }
-                    resenjaKolona[indeksKolone] = delovi[5].Trim();
+
+                    konacnoResenje = delovi[1].Trim();
                 }
-                else if (oznaka == "KONACNO" && delovi.Length >= 2)
+                else
                 {
-                    KonacnoResenje = delovi[1].Trim();
+                    // Pronalazenje indeksa kolone A, B, C ili D
+                    int kolona = Array.IndexOf(naziviKolona, oznaka);
+
+                    if (kolona == -1 || delovi.Length != 6)
+                    {
+                        throw new FormatException(
+                            "Neispravan format kolone u datoteci.");
+                    }
+
+                    // Prva cetiri elementa su polja, peti je resenje
+                    for (int j = 0; j < 5; j++)
+                    {
+                        polja[kolona][j] = delovi[j + 1].Trim();
+                    }
                 }
+            }
+
+            // Provera da li su ucitana sva polja i resenja
+            for (int i = 0; i < 4; i++)
+            {
+                for (int j = 0; j < 5; j++)
+                {
+                    if (string.IsNullOrWhiteSpace(polja[i][j]))
+                    {
+                        throw new FormatException(
+                            "Nedostaju podaci u asocijaciji.");
+                    }
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(konacnoResenje))
+            {
+                throw new FormatException(
+                    "Nedostaje konacno resenje.");
             }
         }
 
+        // Prikaz trenutnog stanja svih kolona
         public string PrikaziPolja()
         {
-            StringBuilder sb = new StringBuilder();
+            StringBuilder prikaz = new StringBuilder();
 
             for (int i = 0; i < 4; i++)
             {
-                string statusKolone = koloneResene[i] ? $" [REŠENO: {resenjaKolona[i]}]" : "";
-                sb.AppendLine($"Kolona {naziviKolona[i]}{statusKolone}:");
+                prikaz.AppendLine("Kolona " + naziviKolona[i]);
 
                 for (int j = 0; j < 4; j++)
                 {
-                    string oznakaPolja = $"{naziviKolona[i]}{j + 1}";
-                    string vrednost = (Otvoreno[i][j] || koloneResene[i]) ? Polja[i][j] : "???";
-                    sb.AppendLine($"  {oznakaPolja}: {vrednost}");
+                    string oznaka = naziviKolona[i] + (j + 1);
+
+                    // Prikazujemo samo otvorena polja
+                    if (otvoreno[i][j])
+                    {
+                        prikaz.AppendLine(oznaka + ": " + polja[i][j]);
+                    }
+                    else
+                    {
+                        prikaz.AppendLine(oznaka + ": ???");
+                    }
                 }
+
+                // Resenje kolone se prikazuje kada je pogodjeno
+                // ili kada se igra zavrsi
+                if (koloneResene[i] || igraZavrsena)
+                {
+                    prikaz.AppendLine(naziviKolona[i] + ": " + polja[i][4]);
+                }
+                else
+                {
+                    prikaz.AppendLine(naziviKolona[i] + ": ???");
+                }
+
+                prikaz.AppendLine();
             }
 
-            string konacnoPrikaz = igraZavrsena && !string.IsNullOrWhiteSpace(KonacnoResenje) && koloneResene.All(k => k)
-                ? KonacnoResenje
-                : "???";
-            sb.AppendLine($"Konačno rešenje: {konacnoPrikaz}");
-            sb.AppendLine($"Poeni: {ukupniPoeni} | Pogrešni pokušaji zaredom: {pogresniPokusajiZaredom}/{MaxPogresnihPokušaja}");
+            if (igraZavrsena)
+            {
+                prikaz.AppendLine("Konacno resenje: " + konacnoResenje);
+            }
+            else
+            {
+                prikaz.AppendLine("Konacno resenje: ???");
+            }
 
-            return sb.ToString();
+            prikaz.AppendLine("Poeni: " + ukupniPoeni);
+
+            prikaz.AppendLine("Pogresni pokusaji zaredom: "
+                + pogresniPokusajiZaredom + "/5");
+
+            return prikaz.ToString();
         }
 
+        // Obrada unosa koji igrac posalje
         public string ObradiPotez(string unos)
         {
             if (igraZavrsena)
             {
-                return "Igra je već završena.";
+                return "Igra je vec zavrsena.";
             }
 
             if (string.IsNullOrWhiteSpace(unos))
             {
-                return "Unos je prazan. Koristi format npr. A1, A:odgovor ili K:odgovor.";
+                return "Unos ne sme biti prazan.";
             }
 
-            string cistUnos = unos.Trim();
+            unos = unos.Trim();
 
-            // 1. Pogađanje konačnog rešenja: K:odgovor
-            if (cistUnos.StartsWith("K:", StringComparison.OrdinalIgnoreCase))
+            // Provera da li igrac pokusava da pogodi resenje
+            if (unos.Contains(":"))
             {
-                string pokusaj = cistUnos.Substring(2).Trim();
-                if (NormalizujTekst(pokusaj) == NormalizujTekst(KonacnoResenje))
+                string[] delovi = unos.Split(':');
+
+                if (delovi.Length != 2)
                 {
-                    OtvoriSve();
-                    ukupniPoeni += PoeniZaKonacnoResenje;
-                    pogresniPokusajiZaredom = 0;
-                    igraZavrsena = true;
-                    return $"Bravo! Tačno konačno rešenje (+{PoeniZaKonacnoResenje} poena). Ukupno: {ukupniPoeni}.";
+                    return "Neispravan format unosa.";
                 }
 
-                return RegistrujPogresanPokusaj("Netačno konačno rešenje.");
+                string oznaka = delovi[0].Trim().ToUpper();
+                string odgovor = delovi[1].Trim();
+
+                if (odgovor == "")
+                {
+                    return "Odgovor ne sme biti prazan.";
+                }
+
+                // Primer: K:Računarska mreža
+                if (oznaka == "K")
+                {
+                    return ProveriKonacnoResenje(odgovor);
+                }
+
+                // Primer: A:Mreža
+                int kolona = Array.IndexOf(naziviKolona, oznaka);
+
+                if (kolona == -1)
+                {
+                    return "Nepostojeca kolona.";
+                }
+
+                return ProveriKolonu(kolona, odgovor);
             }
 
-            // 2. Pogađanje rešenja kolone: A:odgovor, B:odgovor...
-            int dvotacka = cistUnos.IndexOf(':');
-            if (dvotacka > 0)
-            {
-                string oznakaKolone = cistUnos.Substring(0, dvotacka).Trim().ToUpperInvariant();
-                string pokusaj = cistUnos.Substring(dvotacka + 1).Trim();
-                int idx = Array.IndexOf(naziviKolona, oznakaKolone);
-
-                if (idx < 0)
-                {
-                    return $"Nepoznata kolona '{oznakaKolone}'.";
-                }
-
-                if (koloneResene[idx])
-                {
-                    return $"Kolona {oznakaKolone} je već rešena.";
-                }
-
-                if (NormalizujTekst(pokusaj) == NormalizujTekst(resenjaKolona[idx]))
-                {
-                    int neotvorenaPolja = 0;
-                    for (int j = 0; j < 4; j++)
-                    {
-                        if (!Otvoreno[idx][j])
-                        {
-                            neotvorenaPolja++;
-                            Otvoreno[idx][j] = true;
-                        }
-                    }
-
-                    koloneResene[idx] = true;
-                    int osvojeno = neotvorenaPolja + BonusZaKolonu;
-                    ukupniPoeni += osvojeno;
-                    pogresniPokusajiZaredom = 0;
-
-                    return $"Tačno rešenje kolone {oznakaKolone} ({resenjaKolona[idx]})! +{osvojeno} poena ({neotvorenaPolja} neotvorenih polja + {BonusZaKolonu}).";
-                }
-
-                return RegistrujPogresanPokusaj($"Netačno rešenje za kolonu {oznakaKolone}.");
-            }
-
-            // 3. Otvaranje polja: npr. A1 .. D4
-            string kodPolja = cistUnos.ToUpperInvariant();
-            if (kodPolja.Length == 2)
-            {
-                string kolonaStr = kodPolja[0].ToString();
-                int idxKolone = Array.IndexOf(naziviKolona, kolonaStr);
-
-                if (idxKolone >= 0 && int.TryParse(kodPolja[1].ToString(), out int brojPolja) && brojPolja >= 1 && brojPolja <= 4)
-                {
-                    int idxPolja = brojPolja - 1;
-                    if (Otvoreno[idxKolone][idxPolja])
-                    {
-                        return $"Polje {kodPolja} je već otvoreno: {Polja[idxKolone][idxPolja]}";
-                    }
-
-                    Otvoreno[idxKolone][idxPolja] = true;
-                    return $"Otvoreno polje {kodPolja}: {Polja[idxKolone][idxPolja]}";
-                }
-            }
-
-            return "Nepoznat format unosa. Koristi A1, A:odgovor ili K:odgovor.";
+            // Ako nema dvotacke, igrac pokusava da otvori polje
+            return OtvoriPolje(unos);
         }
 
+        // Otvaranje pojedinacnog polja, na primer A1
+        private string OtvoriPolje(string unos)
+        {
+            unos = unos.ToUpper();
+
+            if (unos.Length != 2)
+            {
+                return "Neispravan format. Primer: A1";
+            }
+
+            // Prvi karakter predstavlja naziv kolone
+            string nazivKolone = unos[0].ToString();
+
+            int kolona = Array.IndexOf(naziviKolona, nazivKolone);
+
+            if (kolona == -1)
+            {
+                return "Nepostojeca kolona.";
+            }
+
+            // Drugi karakter predstavlja broj polja
+            int brojPolja;
+
+            if (!int.TryParse(unos[1].ToString(), out brojPolja))
+            {
+                return "Neispravan broj polja.";
+            }
+
+            if (brojPolja < 1 || brojPolja > 4)
+            {
+                return "Broj polja mora biti od 1 do 4.";
+            }
+
+            // Indeksi niza pocinju od nule
+            int indeksPolja = brojPolja - 1;
+
+            if (otvoreno[kolona][indeksPolja])
+            {
+                return "Polje je vec otvoreno.";
+            }
+
+            otvoreno[kolona][indeksPolja] = true;
+
+            return unos + ": " + polja[kolona][indeksPolja];
+        }
+
+        // Provera resenja jedne kolone
+        private string ProveriKolonu(int kolona, string odgovor)
+        {
+            if (koloneResene[kolona])
+            {
+                return "Kolona je vec resena.";
+            }
+
+            // Resenje kolone nalazi se na indeksu 4
+            if (string.Equals(odgovor, polja[kolona][4],
+                StringComparison.OrdinalIgnoreCase))
+            {
+                int neotvorenaPolja = 0;
+
+                // Brojimo neotvorena polja pre otvaranja kolone
+                for (int j = 0; j < 4; j++)
+                {
+                    if (!otvoreno[kolona][j])
+                    {
+                        neotvorenaPolja++;
+                    }
+
+                    otvoreno[kolona][j] = true;
+                }
+
+                koloneResene[kolona] = true;
+
+                // Broj neotvorenih polja uvecan za 2
+                int osvojeniPoeni = neotvorenaPolja + BonusZaKolonu;
+
+                ukupniPoeni += osvojeniPoeni;
+                pogresniPokusajiZaredom = 0;
+
+                return "Tacno resenje kolone " + naziviKolona[kolona]
+                    + "! Osvojeno poena: " + osvojeniPoeni;
+            }
+
+            return RegistrujPogresanPokusaj(
+                "Netacno resenje kolone.");
+        }
+
+        // Provera konacnog resenja asocijacije
+        private string ProveriKonacnoResenje(string odgovor)
+        {
+            if (string.Equals(odgovor, konacnoResenje,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                ukupniPoeni += PoeniZaKonacnoResenje;
+                pogresniPokusajiZaredom = 0;
+                igraZavrsena = true;
+
+                OtvoriSve();
+
+                return "Bravo! Tacno konacno resenje. Osvojeno 10 poena.";
+            }
+
+            return RegistrujPogresanPokusaj(
+                "Netacno konacno resenje.");
+        }
+
+        // Evidencija pogresnih odgovora
         private string RegistrujPogresanPokusaj(string poruka)
         {
             pogresniPokusajiZaredom++;
-            if (pogresniPokusajiZaredom >= MaxPogresnihPokušaja)
+
+            // Igra se zavrsava nakon pet uzastopnih gresaka
+            if (pogresniPokusajiZaredom >= MaxPogresnihPokusaja)
             {
-                OtvoriSve();
                 igraZavrsena = true;
-                return $"{poruka} Dostignuto {MaxPogresnihPokušaja} pogrešnih pokušaja zaredom — igra je završena!";
+
+                OtvoriSve();
+
+                return poruka + " Pet pogresnih pokusaja zaredom. Kraj igre!";
             }
 
-            return $"{poruka} Pogrešnih zaredom: {pogresniPokusajiZaredom}/{MaxPogresnihPokušaja}.";
+            return poruka + " Pogresnih pokusaja zaredom: "
+                + pogresniPokusajiZaredom;
         }
 
+        // Otvaranje svih polja nakon zavrsetka igre
         private void OtvoriSve()
         {
             for (int i = 0; i < 4; i++)
             {
-                koloneResene[i] = true;
                 for (int j = 0; j < 4; j++)
                 {
-                    Otvoreno[i][j] = true;
+                    otvoreno[i][j] = true;
                 }
             }
         }
-
-        private string NormalizujTekst(string tekst)
-        {
-            return string.IsNullOrWhiteSpace(tekst)
-                ? string.Empty
-                : tekst.Trim().ToLowerInvariant();
-        }
-
 
     }
 }
