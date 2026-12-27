@@ -1,0 +1,5 @@
+A|Talasi|So|Ribe|Brod|More
+B|Nebo|Zraci|Toplota|Svetlost|Sunce
+C|Pesak|Suncobran|Lezaljka|Kupanje|Plaza
+D|Skola|Ucenici|Odmor|Jun|Raspust
+KONACNO|Leto
