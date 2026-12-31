@@ -19,7 +19,7 @@ namespace Klijent
 
             //UDP prijava
             Socket udp = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-            IPEndPoint server = new IPEndPoint(IPAddress.Loopback, 50001);
+            IPEndPoint server = new IPEndPoint(IPAddress.Loopback, 51001);
 
             string prijava = "PRIJAVA: " + ime + ", " + igre;
             udp.SendTo(Encoding.UTF8.GetBytes(prijava), server);
@@ -38,9 +38,19 @@ namespace Klijent
             }
 
             //TCP konekcija na dobijenu adresu ("ip:port")
-            string[] delovi = odgovor.Split(':');
+            string[] delovi = odgovor.Split(':');  //delovi[0]=127.0.0.1 delovi[1]=500002  delovi[2]=1 (ID igraca)
             Socket tcp = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             tcp.Connect(new IPEndPoint(IPAddress.Parse(delovi[0]), int.Parse(delovi[1])));
+
+
+            // Slanje ID-a serveru nakon TCP povezivanja
+            if (delovi.Length == 3)
+            {
+                string identifikacija = "ID:" + delovi[2] + "\n";
+                tcp.Send(Encoding.UTF8.GetBytes(identifikacija));
+            }
+
+
 
             n = tcp.Receive(bafer);
             Console.WriteLine(Encoding.UTF8.GetString(bafer, 0, n));
@@ -48,7 +58,7 @@ namespace Klijent
             //START
             Console.Write("Ukucajte START: ");
             string start = Console.ReadLine();
-            tcp.Send(Encoding.UTF8.GetBytes(start));
+            tcp.Send(Encoding.UTF8.GetBytes(start + "\n"));
 
             Console.ReadKey();
             tcp.Close();

@@ -25,7 +25,7 @@ namespace Server
                 return false;
 
             string []delovi = poruka.Substring(prefiks.Length).Split(',');
-            if (delovi.Length > 2)
+            if (delovi.Length < 2)
                 return false;
 
             string imeIgraca = delovi[0].Trim();
