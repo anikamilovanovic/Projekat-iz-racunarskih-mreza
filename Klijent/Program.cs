@@ -50,8 +50,6 @@ namespace Klijent
                 tcp.Send(Encoding.UTF8.GetBytes(identifikacija));
             }
 
-
-
             n = tcp.Receive(bafer);
             Console.WriteLine(Encoding.UTF8.GetString(bafer, 0, n));
 
@@ -59,6 +57,22 @@ namespace Klijent
             Console.Write("Ukucajte START: ");
             string start = Console.ReadLine();
             tcp.Send(Encoding.UTF8.GetBytes(start + "\n"));
+
+            // Anagram: primamo rec, saljemo odgovor, primamo rezultat
+            n = tcp.Receive(bafer);
+
+            string zadatak = Encoding.UTF8.GetString(bafer, 0, n);
+            Console.Write(zadatak);
+
+            if (zadatak.StartsWith("Napravite anagram"))
+            {
+                Console.Write("Vas anagram: ");
+                string anagram = Console.ReadLine();
+                tcp.Send(Encoding.UTF8.GetBytes(anagram + "\n"));
+
+                n = tcp.Receive(bafer);
+                Console.Write(Encoding.UTF8.GetString(bafer, 0, n));
+            }
 
             Console.ReadKey();
             tcp.Close();
