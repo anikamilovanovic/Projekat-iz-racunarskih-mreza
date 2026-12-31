@@ -18,6 +18,8 @@ namespace Server
         private int sledeciID = 1; // ID koji dodeljujemo igracu prilikom prijave
          private List<Socket> neidentifikovaniKlijenti; // Uticnice klijenata koji jos nisu poslali ID
         private Dictionary<Socket, List<byte>> deloviPoruka; // Cuvanje delova TCP poruka za svakog klijenta
+        private Anagrami anagrami = new Anagrami(); // ista rec za sve igrace
+        private List<Igrac> cekajuAnagram = new List<Igrac>(); // od kojih cekamo anagram
 
         //konstruktor
         public PollingServer(Socket udp, Socket tcpListen)
@@ -84,7 +86,6 @@ namespace Server
                 }
             }
         }
-
 
         // Obrada UDP prijave igraca
         private void ObradiPrijavu()
@@ -273,7 +274,7 @@ namespace Server
             }
 
             // Provera da li je igrac poslao START
-            if (poruka == "START")
+            /*if (poruka == "START")
             {
                 Console.WriteLine("Igrac " + trenutniIgrac.Ime
                     + " je poslao START.");
@@ -282,7 +283,48 @@ namespace Server
             {
                 // Kasnije ovde povezujemo logiku igara
                 Console.WriteLine(trenutniIgrac.Ime + ": " + poruka);
+            }*/
+            if(poruka == "START")
+            {
+                Console.WriteLine($"Igrac {trenutniIgrac.Ime} je poslao START.\n");
+
+                if (Array.IndexOf(trenutniIgrac.Igre, "an") >= 0)
+                {
+                    cekajuAnagram.Add(trenutniIgrac);
+                    s.Send(Encoding.UTF8.GetBytes($"Napravite anagram od reci: {anagrami.Rec} \n"));
+                }
+                else
+                    s.Send(Encoding.UTF8.GetBytes("Niste izabrali anagrame.\n"));
             }
+            else if(cekajuAnagram.Contains(trenutniIgrac))
+            {
+                ObradiAnagram(trenutniIgrac, poruka);
+            }
+            else
+            {
+                Console.WriteLine($"{trenutniIgrac.Ime}: {poruka}");
+            }
+        }
+
+        // Provera anagrama i upisivanje poena
+        private void ObradiAnagram(Igrac igrac, string odgovor)
+        {
+            int indeks = Array.IndexOf(igrac.Igre, "an");
+            string rezultat;
+
+            if(anagrami.ProveriAnagram(odgovor))
+            {
+                igrac.Poeni[indeks] = anagrami.Poeni;
+                rezultat = "Tacno!! Osvojeni poeni: " + igrac.Poeni[indeks];
+            }
+            else
+            {
+                igrac.Poeni[indeks] = 0;
+                rezultat = "Netacno. Osvojeni poeni: 0";
+            }
+            cekajuAnagram.Remove(igrac);
+            igrac.tcpSocket.Send(Encoding.UTF8.GetBytes(rezultat + "\n"));
+            Console.WriteLine($"{igrac.Ime} ({odgovor}): {rezultat}");
         }
 
 
@@ -360,7 +402,6 @@ namespace Server
             // Zatvaranje uticnice
             s.Close();
         }
-
 
     }
 }
