@@ -20,6 +20,10 @@ namespace Server
         private Dictionary<Socket, List<byte>> deloviPoruka; // Cuvanje delova TCP poruka za svakog klijenta
         private Anagrami anagrami = new Anagrami(); // ista rec za sve igrace
         private List<Igrac> cekajuAnagram = new List<Igrac>(); // od kojih cekamo anagram
+        private List<Igrac> cekajuKvisko = new List<Igrac>(); // cekamo da/ne za Kviska
+        private List<Igrac> zavrsili = new List<Igrac>();     // ko je zavrsio
+        private int brojTacnih = 0;                           // koliko je vec tacno odgovorilo
+        private bool krajPoslat = false;
 
         //konstruktor
         public PollingServer(Socket udp, Socket tcpListen)
@@ -272,29 +276,29 @@ namespace Server
             {
                 return;
             }
-
-            // Provera da li je igrac poslao START
-            /*if (poruka == "START")
-            {
-                Console.WriteLine("Igrac " + trenutniIgrac.Ime
-                    + " je poslao START.");
-            }
-            else
-            {
-                // Kasnije ovde povezujemo logiku igara
-                Console.WriteLine(trenutniIgrac.Ime + ": " + poruka);
-            }*/
+             
+            // proverava da li je igrac poslao START
             if(poruka == "START")
             {
                 Console.WriteLine($"Igrac {trenutniIgrac.Ime} je poslao START.\n");
 
                 if (Array.IndexOf(trenutniIgrac.Igre, "an") >= 0)
                 {
-                    cekajuAnagram.Add(trenutniIgrac);
-                    s.Send(Encoding.UTF8.GetBytes($"Napravite anagram od reci: {anagrami.Rec} \n"));
+                    /*cekajuAnagram.Add(trenutniIgrac);
+                    s.Send(Encoding.UTF8.GetBytes($"Napravite anagram od reci: {anagrami.Rec} \n"));*/
+                    cekajuKvisko.Add(trenutniIgrac);
+                    Posalji(trenutniIgrac, "Ulazete li Kviska? (da/ne)");
                 }
                 else
-                    s.Send(Encoding.UTF8.GetBytes("Niste izabrali anagrame.\n"));
+                    Posalji(trenutniIgrac, "Trenutno ne postoji ta igra.");
+            }
+            else if (cekajuKvisko.Contains(trenutniIgrac))
+            {
+                trenutniIgrac.Kvisko = poruka.ToLower() == "da";
+                cekajuKvisko.Remove(trenutniIgrac);
+
+                cekajuAnagram.Add(trenutniIgrac);
+                Posalji(trenutniIgrac, "Napravite anagram od reci: " + anagrami.Rec);
             }
             else if(cekajuAnagram.Contains(trenutniIgrac))
             {
@@ -310,21 +314,96 @@ namespace Server
         private void ObradiAnagram(Igrac igrac, string odgovor)
         {
             int indeks = Array.IndexOf(igrac.Igre, "an");
-            string rezultat;
+            int poeni = 0;
 
-            if(anagrami.ProveriAnagram(odgovor))
+            if (anagrami.ProveriAnagram(odgovor))
             {
-                igrac.Poeni[indeks] = anagrami.Poeni;
-                rezultat = "Tacno!! Osvojeni poeni: " + igrac.Poeni[indeks];
+                // svaki sledeci tacan odgovor nosi 15% manje, zaokruzeno nanize
+                poeni = anagrami.Poeni * (100 - 15 * brojTacnih) / 100;
+                if (poeni < 0)
+                    poeni = 0;
+                brojTacnih++;
             }
-            else
+
+            // Kvisko duplira poene za ovu igru
+            if (igrac.Kvisko)
             {
-                igrac.Poeni[indeks] = 0;
-                rezultat = "Netacno. Osvojeni poeni: 0";
+                poeni = poeni * 2;
+                igrac.PoeniKvisko += poeni;
+                igrac.Kvisko = false;
             }
+
+            igrac.Poeni[indeks] = poeni;
             cekajuAnagram.Remove(igrac);
-            igrac.tcpSocket.Send(Encoding.UTF8.GetBytes(rezultat + "\n"));
-            Console.WriteLine($"{igrac.Ime} ({odgovor}): {rezultat}");
+            zavrsili.Add(igrac);
+
+            Posalji(igrac, "Osvojeni poeni: " + poeni);
+            Console.WriteLine(igrac.Ime + " (" + odgovor + "): " + poeni + " poena");
+
+            IspisiTabelu();
+            ProveriKrajKviza();
+        }
+
+        private void Posalji(Igrac igrac, string tekst)
+        {
+            igrac.tcpSocket.Send(Encoding.UTF8.GetBytes(tekst + "\n"));
+        }
+
+        private int Ukupno(Igrac igrac)
+        {
+            int zbir = 0;
+            foreach (int p in igrac.Poeni)
+                zbir += p;
+            return zbir;
+        }
+
+        private void IspisiTabelu()
+        {
+            Console.WriteLine("\n----- Tabela poena -----");
+            foreach (Igrac igrac in igraci)
+                Console.WriteLine($"{igrac.Ime} : {Ukupno(igrac)} (uz Kviska: {igrac.PoeniKvisko})");
+            Console.WriteLine("------------------------\n");
+        }
+
+        // Kad svi prijavljeni igraci zavrse, javljamo ko je pobednik
+        private void ProveriKrajKviza()
+        {
+            if (krajPoslat || igraci.Count == 0)
+                return;
+
+            foreach (Igrac igrac in igraci)
+                if (!zavrsili.Contains(igrac))
+                    return;
+
+            // najvise poena, a kod istog zbira vise poena uz Kviska
+            Igrac najbolji = igraci[0];
+            foreach (Igrac igrac in igraci)
+            {
+                if (Ukupno(igrac) > Ukupno(najbolji) || (Ukupno(igrac) == Ukupno(najbolji) && igrac.PoeniKvisko > najbolji.PoeniKvisko))
+                    najbolji = igrac;
+            }
+
+            foreach (Igrac igrac in igraci)
+            {
+                bool pobednik = false;
+
+                if (Ukupno(igrac) == Ukupno(najbolji))
+                {
+                    if (igrac.PoeniKvisko == najbolji.PoeniKvisko)
+                    {
+                        pobednik = true;
+                    }
+                }
+
+                if (igraci.Count == 1)
+                    Posalji(igrac, "Kraj! Ukupno poena: " + Ukupno(igrac));
+                else if (pobednik)
+                    Posalji(igrac, "Pobedili ste! Ukupno poena: " + Ukupno(igrac));
+                else
+                    Posalji(igrac, "Izgubili ste. Ukupno poena: " + Ukupno(igrac));
+            }
+
+            krajPoslat = true;
         }
 
 

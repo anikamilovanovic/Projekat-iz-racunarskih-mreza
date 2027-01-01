@@ -58,24 +58,42 @@ namespace Klijent
             string start = Console.ReadLine();
             tcp.Send(Encoding.UTF8.GetBytes(start + "\n"));
 
-            // Anagram: primamo rec, saljemo odgovor, primamo rezultat
-            n = tcp.Receive(bafer);
+            string poruka = PrimiLiniju(tcp);
+            Console.WriteLine(poruka);
 
-            string zadatak = Encoding.UTF8.GetString(bafer, 0, n);
-            Console.Write(zadatak);
-
-            if (zadatak.StartsWith("Napravite anagram"))
+            if (poruka.StartsWith("Ulazete"))
             {
-                Console.Write("Vas anagram: ");
-                string anagram = Console.ReadLine();
-                tcp.Send(Encoding.UTF8.GetBytes(anagram + "\n"));
+                Posalji(tcp, Console.ReadLine());      // da / ne
+                Console.WriteLine(PrimiLiniju(tcp));   // rec
 
-                n = tcp.Receive(bafer);
-                Console.Write(Encoding.UTF8.GetString(bafer, 0, n));
+                Console.Write("Vas anagram: ");
+                Posalji(tcp, Console.ReadLine());
+
+                Console.WriteLine(PrimiLiniju(tcp));   // poeni
+                Console.WriteLine("Cekamo ostale igrace...");
+                Console.WriteLine(PrimiLiniju(tcp));   // pobednik
             }
 
             Console.ReadKey();
             tcp.Close();
+        }
+
+        static void Posalji(Socket tcp, string tekst)
+        {
+            tcp.Send(Encoding.UTF8.GetBytes(tekst + "\n"));
+        }
+
+
+        // cita bajt po bajt do '\n', da se dve poruke ne bi spojile
+        static string PrimiLiniju(Socket tcp)
+        {
+            byte[] bajt = new byte[1];
+            System.Collections.Generic.List<byte> linija = new System.Collections.Generic.List<byte>();
+
+            while (tcp.Receive(bajt) > 0 && bajt[0] != (byte)'\n')
+                linija.Add(bajt[0]);
+
+            return Encoding.UTF8.GetString(linija.ToArray());
         }
     }
 }
