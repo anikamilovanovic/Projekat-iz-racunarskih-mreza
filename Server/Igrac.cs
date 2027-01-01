@@ -16,7 +16,7 @@ namespace Server
         private string[] igre;
         private int[] poeni;    //duzina je broj igara koje je igrac izabrao
         private bool kvisko;
-        //hm
+        private int poeniKvisko;
         private Socket TCPsocket;
 
         //poeni se prave sami, a igre cuva redosled igara
@@ -65,6 +65,11 @@ namespace Server
             set { TCPsocket = value; }
         }
 
-
+        // poeni osvojeni uz Kviska (za neresen rezultat)
+        public int PoeniKvisko
+        {
+            get { return poeniKvisko; }
+            set { poeniKvisko = value; }
+        }
     }
 }
