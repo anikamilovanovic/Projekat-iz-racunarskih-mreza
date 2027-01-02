@@ -26,7 +26,15 @@ namespace Server
             this.igre = igre;
             poeni = new int[igre.Length];
             kvisko = false;
+            Stanje = "start";
         }
+
+        // dokle je igrac stigao u kvizu
+        public string Stanje { get; set; }       // "start", "kvisko", "an", "po", "as" ili "kraj"
+        public int TrenutnaIgra { get; set; }    // indeks u nizovima Igre i Poeni
+        public int PoeniIgre { get; set; }       // poeni u igri koja traje
+        public PitanjaOdgovori Pitanja { get; set; }
+        public Asocijacije Asocijacija { get; set; }
 
         //properties
         public int Id

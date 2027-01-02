@@ -304,6 +304,18 @@ namespace Server
                 return "Kolona je vec resena.";
             }
 
+            // kolona se pogadja tek kad je otvoreno bar jedno njeno polje
+            bool imaOtvorenoPolje = false;
+
+            for (int j = 0; j < 4; j++)
+            {
+                if (otvoreno[kolona][j])
+                    imaOtvorenoPolje = true;
+            }
+
+            if (!imaOtvorenoPolje)
+                return "Prvo otvorite bar jedno polje kolone " + naziviKolona[kolona] + ".";
+
             // Resenje kolone nalazi se na indeksu 4
             if (string.Equals(odgovor, polja[kolona][4],
                 StringComparison.OrdinalIgnoreCase))
@@ -340,6 +352,18 @@ namespace Server
         // Provera konacnog resenja asocijacije
         private string ProveriKonacnoResenje(string odgovor)
         {
+            // konacno resenje tek kad je resena bar jedna kolona
+            bool imaResenaKolona = false;
+
+            for (int i = 0; i < 4; i++)
+            {
+                if (koloneResene[i])
+                    imaResenaKolona = true;
+            }
+
+            if (!imaResenaKolona)
+                return "Prvo resite bar jednu kolonu.";
+
             if (string.Equals(odgovor, konacnoResenje,
                 StringComparison.OrdinalIgnoreCase))
             {

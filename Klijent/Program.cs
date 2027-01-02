@@ -12,6 +12,8 @@ namespace Klijent
     {
         static void Main(string[] args)
         {
+            Console.OutputEncoding = Encoding.UTF8;
+
             Console.Write("Ime/nadimak: ");
             string ime = Console.ReadLine();
             Console.Write("Igre (an,po,as): ");
@@ -50,7 +52,7 @@ namespace Klijent
                 tcp.Send(Encoding.UTF8.GetBytes(identifikacija));
             }
 
-            n = tcp.Receive(bafer);
+            /*n = tcp.Receive(bafer);
             Console.WriteLine(Encoding.UTF8.GetString(bafer, 0, n));
 
             //START
@@ -74,7 +76,26 @@ namespace Klijent
                 Console.WriteLine(PrimiLiniju(tcp));   // pobednik
             }
 
+            Console.ReadKey();*/
+
+            while (true)
+            {
+                string poruka = PrimiLiniju(tcp).TrimEnd('\r');
+
+                if (poruka == "KRAJ")
+                    break;
+
+                if (poruka == "?")
+                {
+                    Console.Write("> ");
+                    Posalji(tcp, Console.ReadLine());
+                }
+                else
+                    Console.WriteLine(poruka);
+            }
+
             Console.ReadKey();
+
             tcp.Close();
         }
 
@@ -90,8 +111,16 @@ namespace Klijent
             byte[] bajt = new byte[1];
             System.Collections.Generic.List<byte> linija = new System.Collections.Generic.List<byte>();
 
-            while (tcp.Receive(bajt) > 0 && bajt[0] != (byte)'\n')
+            while (true)
+            {
+                if (tcp.Receive(bajt) == 0)
+                    return "KRAJ"; // server je zatvorio vezu
+
+                if (bajt[0] == (byte)'\n')
+                    break;
+
                 linija.Add(bajt[0]);
+            }
 
             return Encoding.UTF8.GetString(linija.ToArray());
         }
