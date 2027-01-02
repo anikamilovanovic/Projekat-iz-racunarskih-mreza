@@ -22,6 +22,8 @@ namespace Server
         private List<int> tacnihURundi = new List<int>();             // tacni odgovori po rundi
         private bool krajPoslat = false;
 
+        private bool kvizPoceo = false;
+
         //konstruktor
         public PollingServer(Socket udp, Socket tcpListen)
         {
@@ -65,6 +67,12 @@ namespace Server
                 // Izdvajanje uticnica spremnih za citanje
                 Socket.Select(checkRead, null, null, 1000000);
 
+                // Taster K na serveru pokrece kviz
+                if (!kvizPoceo && Console.KeyAvailable)
+                {
+                    if (Console.ReadKey(true).Key == ConsoleKey.K)
+                        PokreniKviz();
+                }
 
                 // Prolazimo kroz spremne uticnice
                 foreach (Socket s in checkRead)
@@ -107,6 +115,12 @@ namespace Server
             {
                 string greska = "GRESKA: Neispravan format prijave.";
                 udp.SendTo(Encoding.UTF8.GetBytes(greska), klijentEP);
+                return;
+            }
+
+            if (kvizPoceo)
+            {
+                udp.SendTo(Encoding.UTF8.GetBytes("GRESKA: Kviz je vec poceo."), klijentEP);
                 return;
             }
 
@@ -504,19 +518,29 @@ namespace Server
                     najbolji = igrac;
             }
 
+            // koliko igraca ima isti najbolji rezultat (i poene i Kviska)
+            int brojNajboljih = 0;
             foreach (Igrac igrac in igraci)
             {
-                bool pobednik = false;
+                if (Ukupno(igrac) == Ukupno(najbolji) && igrac.PoeniKvisko == najbolji.PoeniKvisko)
+                    brojNajboljih++;
+            }
+
+            foreach (Igrac igrac in igraci)
+            {
+                bool medjuNajboljima = false;
 
                 if (Ukupno(igrac) == Ukupno(najbolji))
                 {
                     if (igrac.PoeniKvisko == najbolji.PoeniKvisko)
-                        pobednik = true;
+                        medjuNajboljima = true;
                 }
 
                 if (igraci.Count == 1)
                     Posalji(igrac, "Kraj! Ukupno poena: " + Ukupno(igrac));
-                else if (pobednik)
+                else if (medjuNajboljima && brojNajboljih > 1)
+                    Posalji(igrac, "Nereseno! Ukupno poena: " + Ukupno(igrac));
+                else if (medjuNajboljima)
                     Posalji(igrac, "Pobedili ste! Ukupno poena: " + Ukupno(igrac));
                 else
                     Posalji(igrac, "Izgubili ste. Ukupno poena: " + Ukupno(igrac));
@@ -525,48 +549,48 @@ namespace Server
             }
         }
 
-        // Slanje poruke dobrodoslice igracu
+        // Igrac se povezao i ceka da na serveru pritisnemo K
         private void PosaljiDobrodoslicu(Socket s)
         {
-            Igrac trenutniIgrac = null;
-            int brojIgraca = 0;
-
             foreach (Igrac igrac in igraci)
             {
-                // Brojanje povezanih igraca
-                if (igrac.tcpSocket != null)
-                {
-                    brojIgraca++;
-                }
-
-                // Pronalazenje trenutnog igraca
                 if (igrac.tcpSocket == s)
-                {
-                    trenutniIgrac = igrac;
-                }
+                    Posalji(igrac, "Cekamo pocetak kviza...");
             }
 
-            if (trenutniIgrac == null)
+            Console.WriteLine("Pritisnite K kada se svi igraci prijave.");
+        }
+
+        private void PokreniKviz()
+        {
+            if (igraci.Count == 0)
             {
+                Console.WriteLine("Nema prijavljenih igraca.");
                 return;
             }
 
-            string poruka;
-
-            if (brojIgraca == 1)
+            foreach (Igrac igrac in igraci)
             {
-                poruka = "Dobrodosli u trening igru kviza Kviskoteka, "
-                    + "danasnji takmicar je " + trenutniIgrac.Ime;
-            }
-            else
-            {
-                poruka = "Dobrodosli u igru kviza Kviskoteka, "
-                    + "danasnji takmicar je " + trenutniIgrac.Ime;
+                if (igrac.tcpSocket == null)
+                {
+                    Console.WriteLine($"Igrac {igrac.Ime} se jos nije povezao.");
+                    return;
+                }
             }
 
-            // Slanje poruke preko TCP uticnice
-            //s.Send(Encoding.UTF8.GetBytes(poruka + "\n"));
-            Pitaj(trenutniIgrac, poruka + "\nUkucajte START:");
+            kvizPoceo = true;
+
+            foreach (Igrac igrac in igraci)
+            {
+                string poruka;
+
+                if (igraci.Count == 1)
+                    poruka = "Dobrodosli u trening igru kviza Kviskoteka, danasnji takmicar je " + igrac.Ime;
+                else
+                    poruka = "Dobrodosli u igru kviza Kviskoteka, danasnji takmicar je " + igrac.Ime;
+
+                Pitaj(igrac, poruka + "\nUkucajte START:");
+            }
         }
 
         // Uklanjanje igraca koji je prekinuo konekciju
@@ -603,6 +627,7 @@ namespace Server
             {
                 // svi su izasli, spremni smo za novi kviz
                 krajPoslat = false;
+                kvizPoceo = false;
                 rundeAnagrama.Clear();
                 tacnihURundi.Clear();
             }
